@@ -1,0 +1,138 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum WalletType {
+  USER
+  SYSTEM_SETTLEMENT
+  SYSTEM_ESCROW
+  SYSTEM_FEES
+}
+
+enum TransactionType {
+  DEPOSIT
+  TRANSFER
+  ESCROW_LOCK
+  ESCROW_RELEASE
+  ESCROW_REFUND
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum EntryDirection {
+  DEBIT
+  CREDIT
+}
+
+enum EscrowStatus {
+  HELD
+  RELEASED
+  REFUNDED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  fullName     String   @map("full_name")
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  wallets       Wallet[]
+  buyerEscrows  Escrow[] @relation("BuyerEscrows")
+  sellerEscrows Escrow[] @relation("SellerEscrows")
+
+  @@map("users")
+}
+
+model Wallet {
+  id        String     @id @default(uuid())
+  userId    String?    @map("user_id")
+  type      WalletType @default(USER)
+  currency  String     @default("NGN")
+  balance   BigInt     @default(0) // Stored in minor units (kobo)
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  user          User?         @relation(fields: [userId], references: [id])
+  ledgerEntries LedgerEntry[]
+
+  @@unique([userId, currency, type])
+  @@map("wallets")
+}
+
+model Transaction {
+  id             String            @id @default(uuid())
+  reference      String            @unique
+  type           TransactionType
+  status         TransactionStatus @default(COMPLETED)
+  idempotencyKey String?           @unique @map("idempotency_key")
+  description    String?
+  metadata       Json?
+  createdAt      DateTime          @default(now()) @map("created_at")
+
+  ledgerEntries LedgerEntry[]
+
+  @@map("transactions")
+}
+
+model LedgerEntry {
+  id            String         @id @default(uuid())
+  transactionId String         @map("transaction_id")
+  walletId      String         @map("wallet_id")
+  direction     EntryDirection
+  amount        BigInt // Always positive; direction determines + or -
+  balanceAfter  BigInt         @map("balance_after")
+  createdAt     DateTime       @default(now()) @map("created_at")
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+  wallet      Wallet      @relation(fields: [walletId], references: [id])
+
+  @@index([walletId, createdAt])
+  @@index([transactionId])
+  @@map("ledger_entries")
+}
+
+model Escrow {
+  id             String       @id @default(uuid())
+  buyerId        String       @map("buyer_id")
+  sellerId       String       @map("seller_id")
+  amount         BigInt
+  currency       String       @default("NGN")
+  status         EscrowStatus @default(HELD)
+  description    String
+  lockTxId       String       @unique @map("lock_tx_id")
+  settlementTxId String?      @unique @map("settlement_tx_id")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  buyer  User @relation("BuyerEscrows", fields: [buyerId], references: [id])
+  seller User @relation("SellerEscrows", fields: [sellerId], references: [id])
+
+  @@index([buyerId])
+  @@index([sellerId])
+  @@map("escrows")
+}
+
+model IdempotencyRecord {
+  id             String   @id @default(uuid())
+  key            String
+  userId         String   @map("user_id")
+  requestPath    String   @map("request_path")
+  requestHash    String   @map("request_hash")
+  responseStatus Int      @map("response_status")
+  responseBody   Json     @map("response_body")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@unique([key, userId])
+  @@map("idempotency_records")
+}
