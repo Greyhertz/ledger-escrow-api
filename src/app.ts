@@ -4,13 +4,21 @@ import helmet from "helmet";
 import { prisma } from "./config/prisma.js";
 import { redis } from "./config/redis.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
+import { walletRouter } from "./modules/wallets/wallet.routes.js";
 import { ErrorHandler } from "./middlewares/errors.middleware.js";
+import { webhookRouter } from "./modules/webhooks/webhook.routes.js";
 
 export const app = express();
 
 app.use(helmet());
 app.use(cors());
-app.use(express.json());
+app.use(
+  express.json({
+    verify: (req, _res, buf) => {
+      (req as typeof req & { rawBody: Buffer }).rawBody = buf;
+    },
+  }),
+);
 
 app.get("/health", async (_req, res) => {
   try {
@@ -18,11 +26,13 @@ app.get("/health", async (_req, res) => {
     await redis.ping();
     res.status(200).json({ status: "ok", db: "up", redis: "up" });
   } catch (error) {
-    res.status(503).json({ status: "error", message: "Dependency check failed" });
+    res
+      .status(503)
+      .json({ status: "error", message: "Dependency check failed" });
   }
 });
-
+app.use("/api/v1/webhooks", webhookRouter);
 app.use("/api/v1/auth", authRouter);
-
+app.use("/api/v1/wallets", walletRouter);
 // Must be mounted LAST
 app.use(ErrorHandler);
