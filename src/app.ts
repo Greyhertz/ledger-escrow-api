@@ -8,6 +8,7 @@ import { walletRouter } from "./modules/wallets/wallet.routes.js";
 import { ErrorHandler } from "./middlewares/errors.middleware.js";
 import { webhookRouter } from "./modules/webhooks/webhook.routes.js";
 import { transferRouter } from "./modules/transfers/transfer.routes.js";
+import { escrowRouter } from "./modules/escrows/escrow.routes.js";
 
 export const app = express();
 
@@ -36,5 +37,6 @@ app.use("/api/v1/webhooks", webhookRouter);
 app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/wallets", walletRouter);
 app.use("/api/v1/transfers", transferRouter);
+app.use("/api/v1/escrows", escrowRouter);
 // Must be mounted LAST
 app.use(ErrorHandler);
