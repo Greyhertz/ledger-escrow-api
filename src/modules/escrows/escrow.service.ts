@@ -98,7 +98,7 @@ export class EscrowService {
       });
 
       const newBuyerWallet = buyerBalance - amount;
-      const newEscrowWallet = escrowBalance - amount;
+      const newEscrowWallet = escrowBalance + amount;
 
       await tx.ledgerEntry.createMany({
         data: [
