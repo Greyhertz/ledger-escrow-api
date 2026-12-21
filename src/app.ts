@@ -9,6 +9,8 @@ import { ErrorHandler } from "./middlewares/errors.middleware.js";
 import { webhookRouter } from "./modules/webhooks/webhook.routes.js";
 import { transferRouter } from "./modules/transfers/transfer.routes.js";
 import { escrowRouter } from "./modules/escrows/escrow.routes.js";
+import { createRateLimiter } from "./middlewares/rate-limit.middleware.js";
+import { TransferController } from "./modules/transfers/transfer.controller.js";
 
 export const app = express();
 
@@ -34,9 +36,13 @@ app.get("/health", async (_req, res) => {
   }
 });
 app.use("/api/v1/webhooks", webhookRouter);
-app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/wallets", walletRouter);
 app.use("/api/v1/transfers", transferRouter);
+app.use(
+  "/api/v1/auth",
+  createRateLimiter({ keyPrefix: "auth", windowSeconds: 60, maxRequests: 10 }),
+  authRouter,
+);
 app.use("/api/v1/escrows", escrowRouter);
 // Must be mounted LAST
 app.use(ErrorHandler);
