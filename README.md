@@ -58,8 +58,6 @@ pnpm dev
 
 ## Engineering Decisions & Trade-offs
 
-<!-- TODO: Write 2-3 sentences for each in your own words! -->
-
 - **Why pessimistic row locking (`SELECT ... FOR UPDATE`) in sorted ID order?**
 
 ## "Pessimistic locking (SELECT ... FOR UPDATE) serializes re-peated updates to same wallets so similar reuqest made at almost same time can't read the old balance whuich causes overdraft. Sorting wallets guarantees both requests lock the exact same wallet first to prevent deadlocking."
